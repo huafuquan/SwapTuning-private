@@ -65,6 +65,8 @@ jobs:
           xcrun clang -fobjc-arc -fblocks -framework Foundation tests-ui.m -o "$RUNNER_TEMP/tests-ui"
           "$RUNNER_TEMP/tests-ui" 2>&1 | tee artifacts/ui-tests.log
           python3 test-demand-runtime.py | tee artifacts/demand-runtime-tests.log
+          xcrun clang -fobjc-arc -framework Foundation tests-targets.m -o "$RUNNER_TEMP/tests-targets"
+          "$RUNNER_TEMP/tests-targets" 2>&1 | tee artifacts/targets-tests.log
           python3 verify-v2.py | tee artifacts/static-validation.txt
           python3 verify-nice.py | tee artifacts/nice-static-validation.txt
           cp SOURCE-SHA256SUMS artifacts/
