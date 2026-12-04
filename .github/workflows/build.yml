@@ -1,0 +1,75 @@
+name: SwapTuning 2.4.0 RootHide build
+on:
+  workflow_dispatch:
+  push:
+    branches: [hua-v240-20261204-162608]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, verify, and archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          exec > >(tee -a artifacts/cloud-build.log) 2>&1
+          brew install ldid dpkg xz
+          git clone https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          cd "$RUNNER_TEMP/theos"
+          git fetch origin cfba89a53a05b4a1b822121158acc3669c20602f
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive
+          git clone --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          cd "$RUNNER_TEMP/sdks"
+          git fetch origin 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git checkout --detach FETCH_HEAD
+          git sparse-checkout set iPhoneOS16.5.sdk
+          cp -R iPhoneOS16.5.sdk "$RUNNER_TEMP/theos/sdks/"
+          cd "$GITHUB_WORKSPACE"
+          export THEOS="$RUNNER_TEMP/theos" THEOS_PACKAGE_SCHEME=roothide PATH="$(brew --prefix)/bin:$PATH"
+          test -f "$THEOS/vendor/mod/roothide/package/deb.mk"
+          tar -xzf swaptune-source.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/source"
+          mkdir -p artifacts
+          chmod 755 layout/DEBIAN/postinst layout/DEBIAN/prerm
+          make clean
+          make package ARCHS=arm64e FINALPACKAGE=1 2>&1 | tee artifacts/build.log
+          cp packages/*.deb artifacts/
+          mkdir -p "$RUNNER_TEMP/repack"
+          dpkg-deb -R artifacts/*.deb "$RUNNER_TEMP/repack"
+          chmod 755 "$RUNNER_TEMP/repack/DEBIAN/postinst" "$RUNNER_TEMP/repack/DEBIAN/prerm"
+          DEB="$(echo artifacts/*.deb)"
+          dpkg-deb --root-owner-group -Zxz -b "$RUNNER_TEMP/repack" "$DEB"
+          cp "$GITHUB_WORKSPACE/swaptune-source.tar.gz" artifacts/
+          dpkg-deb -c artifacts/*.deb | tee artifacts/package-contents.txt
+          dpkg-deb -e artifacts/*.deb /tmp/deb-control
+          sh -n /tmp/deb-control/postinst
+          sh -n /tmp/deb-control/prerm
+          dpkg-deb -x artifacts/*.deb /tmp/deb-extracted
+          ldid -e /tmp/deb-extracted/usr/libexec/hua/huad > artifacts/daemon-entitlements.plist
+          grep -q 'com.apple.private.security.storage.AppBundles' artifacts/daemon-entitlements.plist
+          grep -q 'com.apple.private.security.storage.AppDataContainers' artifacts/daemon-entitlements.plist
+          ldid -e /tmp/deb-extracted/Library/PreferenceBundles/HuaPrefs.bundle/HuaPrefs > artifacts/preferences-entitlements.plist
+          codesign -dvvv /tmp/deb-extracted/Library/PreferenceBundles/HuaPrefs.bundle/HuaPrefs 2> artifacts/preferences-signature.txt
+          codesign -dvvv /tmp/deb-extracted/usr/libexec/hua/huad 2> artifacts/daemon-signature.txt
+          xcrun clang -fobjc-arc -framework Foundation tests-migration.m -o "$RUNNER_TEMP/tests-migration"
+          "$RUNNER_TEMP/tests-migration" 2>&1 | tee artifacts/migration-tests.log
+          xcrun clang -fobjc-arc -fblocks -framework Foundation tests-nice.m -o "$RUNNER_TEMP/tests-nice"
+          "$RUNNER_TEMP/tests-nice" 2>&1 | tee artifacts/nice-tests.log
+          python3 verify-v2.py | tee artifacts/static-validation.txt
+          python3 verify-nice.py | tee artifacts/nice-static-validation.txt
+          cp SOURCE-SHA256SUMS artifacts/
+          shasum -a 256 artifacts/*.deb artifacts/swaptune-source.tar.gz > artifacts/SHA256SUMS
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > artifacts/source-commit.txt
+          xcrun --find clang
+          clang --version > artifacts/compiler-version.txt
+          cp -R artifacts/. "$GITHUB_WORKSPACE/artifacts/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hua-2.4.0-cloud
+          path: artifacts/
