@@ -60,6 +60,8 @@ jobs:
           "$RUNNER_TEMP/tests-migration" 2>&1 | tee artifacts/migration-tests.log
           xcrun clang -fobjc-arc -fblocks -framework Foundation tests-nice.m -o "$RUNNER_TEMP/tests-nice"
           "$RUNNER_TEMP/tests-nice" 2>&1 | tee artifacts/nice-tests.log
+          xcrun clang -fobjc-arc -fblocks -framework Foundation tests-status.m -o "$RUNNER_TEMP/tests-status"
+          "$RUNNER_TEMP/tests-status" 2>&1 | tee artifacts/status-tests.log
           python3 verify-v2.py | tee artifacts/static-validation.txt
           python3 verify-nice.py | tee artifacts/nice-static-validation.txt
           cp SOURCE-SHA256SUMS artifacts/
