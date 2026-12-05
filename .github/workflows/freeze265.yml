@@ -1,6 +1,8 @@
 name: SwapTuning 2.6.5 independent freeze
 on:
   workflow_dispatch:
+  push:
+    branches: [swaptuning-freeze-265-20261205]
 permissions:
   contents: read
 jobs:
