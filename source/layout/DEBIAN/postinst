@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+ configure)
+  echo 'Hua postinst 2.6.3: configuring disabled RootHide bridge' >&2
+  if /usr/libexec/hua/huad --service-install; then
+   echo 'Hua postinst: service configuration succeeded (controller disabled)' >&2
+   # Sileo/Cydia finish protocol: request UI action, NEVER execute respring here.
+   if [ -n "${SILEO:-}" ] || [ -n "${CYDIA:-}" ]; then
+    (printf 'finish:restart\n' >&6) 2>/dev/null || true
+   fi
+  else
+   rc=$?
+   echo "Hua postinst: service-install failed exit=$rc; package remains unconfigured. Inspect preceding stage/path/errno. Config stays disabled; launch plist is parked if stop was uncertain. Retry configure after resolving the exact logged stage." >&2
+   exit "$rc"
+  fi
+ ;;
+esac
+exit 0

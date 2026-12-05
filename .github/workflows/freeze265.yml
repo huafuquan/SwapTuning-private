@@ -1,0 +1,45 @@
+name: SwapTuning 2.6.5 independent freeze
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Theos RootHide toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid dpkg xz
+          git clone https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git -C "$RUNNER_TEMP/theos" checkout cfba89a53a05b4a1b822121158acc3669c20602f
+          git -C "$RUNNER_TEMP/theos" submodule update --init --recursive
+          git clone --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" checkout 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS16.5.sdk
+          cp -R "$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" "$RUNNER_TEMP/theos/sdks/"
+      - name: Clean package and production mocks
+        shell: bash
+        run: |
+          set -euo pipefail
+          export THEOS="$RUNNER_TEMP/theos" THEOS_PACKAGE_SCHEME=roothide
+          cd source
+          bash mac-build.sh
+      - name: Archive actual source and all evidence
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp -R source/artifacts/. artifacts/ 2>/dev/null || true
+          tar --exclude=artifacts --exclude=.theos --exclude=packages -czf artifacts/SwapTuning-265-actual-source.tar.gz source
+          git rev-parse HEAD > artifacts/source-commit.txt
+          cp .github/workflows/freeze265.yml artifacts/cloud-workflow.yml
+          shasum -a 256 artifacts/*.deb artifacts/*.tar.gz > artifacts/SHA256SUMS 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hua-265-freeze-cloud
+          path: artifacts/

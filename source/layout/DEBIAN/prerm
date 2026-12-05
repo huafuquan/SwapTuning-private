@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+ remove|upgrade|deconfigure|failed-upgrade)
+  /usr/libexec/hua/huad --service-remove
+ ;;
+esac
+exit 0

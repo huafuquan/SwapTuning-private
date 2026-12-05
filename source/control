@@ -1,0 +1,10 @@
+Package: hua
+Name: SwapTuning
+Version: 2.6.5
+Architecture: iphoneos-arm64e
+Description: Independent target-gated native swap controller; RootHide controlled service, disabled on installation.
+Maintainer: hua
+Author: hua
+Section: Tweaks
+Depends: preferenceloader, roothide, dopamine-basebin-link
+Conflicts: org.swaptune.fresh, dev.pear.swaptune, com.gavin.swapfix, org.openminis.swaptune.candidate
