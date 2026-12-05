@@ -8,6 +8,7 @@ hostname; date; xcrun clang --version
 shasum -a 256 -c SOURCE-SHA256SUMS
 python3 verify-nice.py
 python3 test-freeze-kernel.py
+python3 test-freeze-diagnostic.py
 python3 test-frozen-runtime.py
 python3 test-init-kernel.py
 python3 test-control-runtime.py
