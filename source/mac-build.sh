@@ -22,6 +22,8 @@ done
 # Archive extraction through iOS filesystem may materialize symlink placeholders.
 # Repair only these two project-owned links, before staging; never shared toolchain.
 for d in layout/usr/libexec/hua layout/Library/PreferenceBundles/HuaPrefs.bundle; do
+ mkdir -p "$d"
+ chmod 755 "$d"
  rm -f "$d/.jbroot"
  ln -s ../../.. "$d/.jbroot"
 done
