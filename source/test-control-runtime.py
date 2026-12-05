@@ -11,18 +11,21 @@ static char hua_kernelError[512]="mock error";
 static int hua_identity(void){initCalls++;hua_initTransient=initFail;return initFail?78:0;}
 static int hua_apply(int f,int s,int freeze){(void)f;(void)s;(void)freeze;applyCalls++;return writeFail?78:0;}
 static int hua_conflict(void){return 0;}
+static BOOL enabled=YES,freezeFlag=NO;
 static BOOL ready=NO,fault=NO,initWaiting=NO,probeAttempted=NO,active=NO;
 static unsigned initRetries=0;static NSString *faultReason,*probeError;static NSDictionary *last;
-static void step(BOOL changed,int requested){BOOL controlDue=YES,on=YES,applied=NO;NSNumber *f=@5,*swap=@YES,*freeze=@NO;NSDictionary *c=@{@"files":f,@"swapAll":swap};NSMutableArray *errors=[NSMutableArray array];
+static void step(BOOL changed,int requested){BOOL controlDue=YES,on=enabled,applied=NO;NSNumber *f=@5,*swap=@YES,*freeze=@(freezeFlag);NSDictionary *c=@{@"files":f,@"swapAll":swap,@"freezeOptimization":freeze};NSMutableArray *errors=[NSMutableArray array];
 '''
 suffix=r'''
 active=on;(void)applied;}
 int main(void){@autoreleasepool{
+ enabled=NO;freezeFlag=YES;step(NO,0);assert(initCalls==0&&applyCalls==0);enabled=YES;freezeFlag=NO;
  initFail=1;step(NO,0);assert(initWaiting&&!fault&&!active&&applyCalls==0);
  initFail=0;step(NO,1);assert(ready&&initWaiting&&!active&&applyCalls==0);
  // Readonly success must not unlock control, nor may a timer tick.
  step(NO,0);assert(!active&&initWaiting&&applyCalls==0);
  step(YES,0);assert(active&&!initWaiting&&!fault&&applyCalls==1&&initRetries==1);
+ int appliedBefore=applyCalls;freezeFlag=YES;step(YES,0);assert(applyCalls==appliedBefore+1);step(NO,0);assert(applyCalls==appliedBefore+1);freezeFlag=NO;step(YES,0);assert(applyCalls==appliedBefore+2);puts("PASS enabled false zero init/apply even freeze true; freeze flip once each; timer no reapply");
  // A partial/write failure remains latched even across config events and readonly.
  active=NO;writeFail=1;step(YES,0);assert(fault&&!active);int n=applyCalls;
  writeFail=0;step(YES,1);step(NO,0);assert(fault&&!active&&applyCalls==n);
